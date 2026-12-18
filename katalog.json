@@ -1,0 +1,13 @@
+{
+  "nama": "Katalog Karaoke Custom",
+  "versi": 1,
+  "lagu": [
+    {
+      "judul": "Dahlia Sayangku",
+      "artis": "Sabrina",
+      "durasi": 466,
+      "lrc": "lrc/dahlia-sayangku.lrc",
+      "keterangan": "Versi DJ remix, lirik Jawa + terjemahan Indonesia"
+    }
+  ]
+}

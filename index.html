@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Player Pro — Buat Lirik Karaoke</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#111;color:#fff}
+  .wrap{max-width:760px;margin:0 auto;padding:28px 18px 60px}
+  .logo{width:74px;height:74px;border-radius:50%;background:#1ed760;display:grid;place-items:center;margin:8px auto 14px}
+  .logo span{width:46px;height:46px;border-radius:50%;background:#111;display:flex;align-items:center;justify-content:center;gap:3px}
+  .logo i{display:block;width:4px;border-radius:2px;background:#1ed760}
+  h1{text-align:center;margin:0;font-size:28px}
+  .sub{text-align:center;color:#aaa;margin:8px 0 26px;line-height:1.5}
+  .card{background:#1a1a1a;border:1px solid #2a2a2a;border-radius:18px;padding:20px;margin:14px 0}
+  h2{margin:0 0 6px;font-size:18px}
+  p{color:#bbb;line-height:1.55}
+  label{display:block;font-size:13px;color:#aaa;margin:14px 0 6px}
+  input,textarea{width:100%;background:#0c0c0c;border:1px solid #333;color:#fff;border-radius:12px;padding:13px;font-size:15px}
+  textarea{min-height:170px;resize:vertical}
+  button{background:#1ed760;color:#000;border:0;border-radius:999px;padding:13px 20px;font-weight:800;font-size:15px;cursor:pointer;margin-top:16px}
+  button.ghost{background:#262626;color:#fff}
+  audio{width:100%;margin-top:14px}
+  .lines{margin-top:16px;display:none}
+  .line{padding:12px 14px;border-radius:12px;color:#999;text-align:center;font-size:17px;line-height:1.45}
+  .line.now{color:#ffc107;font-weight:800;font-size:20px;background:#222}
+  .line.done{color:#1ed760}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+  .step{background:#161616;border-radius:14px;padding:14px;color:#bbb;font-size:14px;line-height:1.5}
+  .step b{color:#1ed760;display:block;font-size:20px}
+  .note{font-size:13px;color:#888;line-height:1.55}
+  .sticky{position:fixed;left:0;right:0;bottom:0;background:rgba(10,10,10,.96);border-top:1px solid #2a2a2a;padding:12px 16px calc(12px + env(safe-area-inset-bottom));display:none;z-index:10}
+  .sticky .now{color:#ffc107;font-weight:800;text-align:center;font-size:17px;line-height:1.4;max-height:52px;overflow:hidden}
+  .sticky .prog{color:#888;text-align:center;font-size:12px;margin:4px 0 8px}
+  .sticky button{width:100%;margin:0;padding:17px;font-size:17px}
+  .sticky .row{display:flex;gap:8px;margin-top:8px}
+  .sticky .row button{flex:1;padding:11px;font-size:13px;background:#262626;color:#fff}
+  .line{cursor:pointer}
+  body.marking{padding-bottom:190px}
+  .tabs{display:flex;gap:8px;margin:18px 0}
+  .tabs button{flex:1;background:#262626;color:#fff;margin:0;padding:13px 8px;font-size:14px}
+  .tabs button.active{background:#1ed760;color:#000}
+  label{display:block;color:#ccc;font-size:13px;margin:14px 0 6px}
+  input[type=text],input[type=password],input[type=number]{width:100%;background:#0d0d0d;color:#fff;border:1px solid #333;border-radius:12px;padding:13px;font-size:15px}
+  #admStatus{white-space:pre-wrap;line-height:1.6;margin-top:14px}
+  .ok{color:#1ed760}.err{color:#ff6b6b}
+  @media(max-width:560px){.steps{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="logo"><span><i style="height:12px"></i><i style="height:22px"></i><i style="height:30px"></i><i style="height:20px"></i><i style="height:12px"></i></span></div>
+  <h1>Karaoke Custom Kita</h1>
+  <div class="tabs">
+    <button id="tabTiming" class="active">Buat Lirik</button>
+    <button id="tabCatalog">Katalog</button>
+    <button id="tabAdmin">Admin Upload</button>
+  </div>
+  <div id="pageTiming">
+  <p class="sub">Khusus lagu yang lirik timing-nya <b>tidak ada online</b>.<br>Yang sudah ada, biar aplikasi yang mencarikan otomatis.</p>
+
+  <div class="steps">
+    <div class="step"><b>1</b>Tempel liriknya dan pilih file lagunya</div>
+    <div class="step"><b>2</b>Lagu diputar, ketuk tandai tiap baris mulai dinyanyikan</div>
+    <div class="step"><b>3</b>Unduh .lrc, impor ke aplikasi bersama lagunya</div>
+  </div>
+
+  <section class="card">
+    <h2>Lagu dan Liriknya</h2>
+    <label>Nama lagu</label>
+    <input id="songName" placeholder="Misalnya: Dahlia Sayangku">
+    <label>Lirik per baris</label>
+    <textarea id="lyrics" placeholder="Baris pertama&#10;Baris kedua&#10;Baris ketiga"></textarea>
+    <label>File lagu dari perangkat kamu</label>
+    <input id="audioFile" type="file" accept="audio/*,video/*">
+    <audio id="player" controls></audio>
+    <p class="note">File lagu hanya diputar di browser kamu, tidak diunggah ke mana pun.</p>
+    <button id="start">Mulai Tandai Timing</button>
+    <button id="quick" class="ghost">Buat Cepat Tanpa Tandai</button>
+  </section>
+
+  <section class="card lines" id="markCard">
+    <h2>Tandai Barisnya</h2>
+    <p id="markStatus">Putar lagunya, ketuk tombol hijau tepat saat baris kuning mulai dinyanyikan. Salah satu baris? Ketuk baris hijaunya untuk mengulang dari situ, tidak perlu dari awal.</p>
+    <div id="lineBox"></div>
+    <button id="download" class="ghost" style="display:none">Unduh File .lrc</button>
+    <button id="toAdmin" style="display:none">Upload ke Katalog</button>
+  </section>
+
+  </div>
+  <div id="pageCatalog" style="display:none">
+  <section class="card">
+    <h2>Katalog Custom Kita</h2>
+    <p>Lirik custom yang sudah kita buat dan bisa dimuat online oleh aplikasi.</p>
+    <div id="catalog"><p class="note">Memuat katalog...</p></div>
+  </section>
+
+  </div>
+  <div id="pageAdmin" style="display:none">
+  <section class="card" id="loginCard">
+    <h2>Login Admin</h2>
+    <p>Tab Admin Upload hanya bisa diakses setelah login.</p>
+    <label>Email admin</label>
+    <input id="loginEmail" type="text" placeholder="email@kamu.com">
+    <label>Kata sandi</label>
+    <input id="loginPassword" type="password" placeholder="Kata sandi">
+    <button id="loginBtn">Login</button>
+    <div id="loginStatus"></div>
+  </section>
+  <div id="adminContent" style="display:none">
+  <p class="note"><span id="loginAs"></span>
+    <button id="logoutBtn" class="ghost" style="padding:8px 14px;font-size:13px">Keluar</button></p>
+
+  <h1>Admin Katalog Karaoke</h1>
+  <p>Upload lirik custom langsung dari web ini. File .lrc dan katalog.json
+     diperbarui otomatis di GitHub, tanpa membuka repository lagi.</p>
+
+  <section class="card">
+    <h2>Sekali Saja: Sambungkan GitHub</h2>
+    <label>Nama pengguna GitHub</label>
+    <input id="owner" placeholder="misal: sayk">
+    <label>Nama repository katalog</label>
+    <input id="repo" placeholder="misal: katalog-karaoke">
+    <label>Token GitHub (fine-grained, izin Contents: Read and write)</label>
+    <input id="token" type="password" placeholder="github_pat_...">
+    <p class="note">Token hanya disimpan di browser perangkat ini dan hanya
+       dikirim ke GitHub. Jangan bagikan token ke siapa pun.</p>
+    <button id="saveConn">Simpan Sambungan</button>
+  </section>
+
+  <section class="card">
+    <h2>Upload Lirik Custom</h2>
+    <label>Judul lagu</label>
+    <input id="admTitle" placeholder="misal: Dahlia Sayangku">
+    <label>Artis</label>
+    <input id="artist" placeholder="misal: Sabrina">
+    <label>Durasi lagu (detik)</label>
+    <input id="duration" type="number" min="0" placeholder="misal: 466">
+    <label>Keterangan</label>
+    <input id="admNote" placeholder="misal: Versi DJ, lirik + terjemahan">
+    <label>File .lrc</label>
+    <input id="admFile" type="file" accept=".lrc,.txt,text/plain">
+    <label>Atau tempel isi LRC di sini</label>
+    <textarea id="lrcText" rows="8" placeholder="[00:02.38]Baris pertama..."></textarea>
+    <button id="upload">Upload ke Katalog</button>
+    <div id="admStatus"></div>
+  </section>
+
+  </div>
+  </div>
+  <p class="note">Selesai diunduh, buka Music Player Pro → menu → Impor Paket Karaoke → pilih lagu dan file .lrc ini sekaligus.</p>
+</div>
+<div class="sticky" id="sticky">
+  <div class="now" id="stickyNow"></div>
+  <div class="prog" id="stickyProg"></div>
+  <button id="mark">Tandai Baris Ini</button>
+  <div class="row">
+    <button id="undo">Salah, Ulangi Baris Sebelumnya</button>
+    <button id="back5">Mundur 5 Detik</button>
+  </div>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+let lines=[],times=[],index=0;
+function safeName(s){return (s||'lirik').replace(/[\\/:*?"<>|]+/g,' ').trim()||'lirik'}
+function fmt(t){const m=Math.floor(t/60),s=t-m*60;return '['+String(m).padStart(2,'0')+':'+s.toFixed(2).padStart(5,'0')+']'}
+function download(){
+  const text=lines.map((line,i)=>fmt(times[i]||0)+line).join('\n')+'\n';
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([text],{type:'text/plain;charset=utf-8'}));
+  a.download=safeName($('songName').value)+'.lrc';a.click();URL.revokeObjectURL(a.href);
+}
+$('audioFile').onchange=()=>{
+  const f=$('audioFile').files[0]; if(!f)return;
+  $('player').src=URL.createObjectURL(f);
+  if(!$('songName').value)$('songName').value=f.name.replace(/\.[^.]+$/,'');
+};
+$('start').onclick=()=>{
+  lines=$('lyrics').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){alert('Isi liriknya dulu');return}
+  if(!$('player').src){alert('Pilih file lagunya dulu');return}
+  times=new Array(lines.length).fill(0);index=0;
+  $('markCard').style.display='block';$('download').style.display='none';
+  $('sticky').style.display='block';document.body.classList.add('marking');
+  $('lineBox').innerHTML=lines.map((line,i)=>'<div class="line" id="line'+i+'"></div>').join('');
+  lines.forEach((line,i)=>{
+    $('line'+i).textContent=line;
+    $('line'+i).onclick=()=>{
+      if(i<index){
+        index=i;
+        $('player').currentTime=Math.max(0,(times[i]||0)-3);
+        $('player').play();
+        $('mark').textContent='Tandai Baris Ini';
+        $('download').style.display='none';
+        paint();
+      }
+    };
+  });
+  paint();$('player').currentTime=0;$('player').play();
+  $('markCard').scrollIntoView({behavior:'smooth'});
+};
+function paint(){
+  lines.forEach((_,i)=>{
+    $('line'+i).className='line'+(i<index?' done':i===index?' now':'');
+  });
+  if(index<lines.length){
+    $('stickyNow').textContent=lines[index];
+    $('stickyProg').textContent='Baris '+(index+1)+' dari '+lines.length;
+    $('line'+index).scrollIntoView({behavior:'smooth',block:'center'});
+  }else{
+    $('stickyNow').textContent='Selesai';
+    $('stickyProg').textContent=lines.length+' baris tertandai';
+    $('mark').textContent='Unduh File .lrc';
+  }
+  $('markStatus').textContent=index<lines.length
+    ? 'Baris '+(index+1)+' dari '+lines.length+' — ketuk tandai pas baris kuning mulai dinyanyikan.'
+    : 'Selesai. Unduh file .lrc-nya, lalu impor ke aplikasi bersama lagunya.';
+}
+$('mark').onclick=()=>{
+  if(index>=lines.length){download();return}
+  times[index]=$('player').currentTime;index++;paint();
+  if(index>=lines.length)$('download').style.display='inline-block';
+};
+$('download').onclick=download;
+$('quick').onclick=()=>{
+  lines=$('lyrics').value.split('\n').map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){alert('Isi liriknya dulu');return}
+  const dur=$('player').duration;
+  if(!dur||!isFinite(dur)){alert('Pilih file lagunya dulu supaya durasinya terbaca');return}
+  const step=dur/lines.length;
+  times=lines.map((_,i)=>i*step);
+  download();
+};
+$('undo').onclick=()=>{
+  if(index<=0)return;
+  index--;
+  $('player').currentTime=Math.max(0,(times[index]||0)-3);
+  $('player').play();
+  $('mark').textContent='Tandai Baris Ini';
+  $('download').style.display='none';
+  paint();
+};
+$('back5').onclick=()=>{
+  $('player').currentTime=Math.max(0,$('player').currentTime-5);
+};
+fetch('katalog.json').then(r=>r.json()).then(data=>{
+  const box=$('catalog');box.innerHTML='';
+  (data.lagu||[]).forEach(song=>{
+    const b=document.createElement('button');b.className='ghost';
+    b.style.display='block';b.style.width='100%';b.style.textAlign='left';
+    b.textContent=song.judul+' - '+song.artis+'  •  unduh .lrc';
+    b.onclick=()=>{location.href=song.lrc};
+    box.appendChild(b);
+    const note=document.createElement('p');note.className='note';
+    note.textContent=song.keterangan||'';box.appendChild(note);
+  });
+  if(!(data.lagu||[]).length)box.innerHTML='<p class="note">Katalog masih kosong.</p>';
+}).catch(()=>{$('catalog').innerHTML='<p class="note">Katalog hanya tampil kalau web ini dibuka online, bukan dari file lokal.</p>'});
+function showPage(name){
+  ['Timing','Catalog','Admin'].forEach(p=>{
+    $('page'+p).style.display=p===name?'block':'none';
+    $('tab'+p).className=p===name?'active':'';
+  });
+  window.scrollTo(0,0);
+}
+$('tabTiming').onclick=()=>showPage('Timing');
+$('tabCatalog').onclick=()=>showPage('Catalog');
+$('tabAdmin').onclick=()=>showPage('Admin');
+$('toAdmin').onclick=()=>{
+  $('admTitle').value=$('songName').value.trim();
+  if($('player').duration&&isFinite($('player').duration)){
+    $('duration').value=Math.round($('player').duration);
+  }
+  $('lrcText').value=makeLrc();
+  showPage('Admin');
+};
+document.addEventListener('keydown',e=>{
+  if(e.code==='Space'&&index<lines.length&&$('sticky').style.display==='block'){
+    e.preventDefault();$('mark').click();
+  }
+});
+
+
+
+['owner','repo','token'].forEach(id=>{
+  $(id).value=localStorage.getItem('katalog_'+id)||'';
+});
+$('saveConn').onclick=()=>{
+  ['owner','repo','token'].forEach(id=>{
+    localStorage.setItem('katalog_'+id,$(id).value.trim());
+  });
+  setStatus('Sambungan disimpan di perangkat ini.','ok');
+};
+function setStatus(text,cls){
+  $('admStatus').textContent=text;
+  $('admStatus').className=cls||'';
+}
+function slug(text){
+  return text.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')
+    || 'lirik';
+}
+function toBase64(text){
+  const bytes=new TextEncoder().encode(text);
+  let binary='';
+  bytes.forEach(b=>binary+=String.fromCharCode(b));
+  return btoa(binary);
+}
+function fromBase64(base64){
+  const binary=atob(base64.replace(/\n/g,''));
+  const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+}
+async function gh(path,options){
+  const res=await fetch('https://api.github.com/repos/'
+    +encodeURIComponent($('owner').value.trim())+'/'
+    +encodeURIComponent($('repo').value.trim())+'/contents/'+path,{
+    ...options,
+    headers:{
+      'Accept':'application/vnd.github+json',
+      'Authorization':'Bearer '+$('token').value.trim(),
+      'X-GitHub-Api-Version':'2022-11-28',
+      ...(options&&options.headers||{})
+    }
+  });
+  if(!res.ok){
+    let msg=res.status+'';
+    try{msg=(await res.json()).message||msg}catch(e){}
+    throw new Error('GitHub: '+msg);
+  }
+  return res.json();
+}
+async function getFile(path){
+  try{return await gh(path,{method:'GET'})}
+  catch(e){
+    if(String(e.message).includes('Not Found'))return null;
+    throw e;
+  }
+}
+async function putFile(path,content,message){
+  const existing=await getFile(path);
+  const body={message,content:toBase64(content)};
+  if(existing&&existing.sha)body.sha=existing.sha;
+  return gh(path,{method:'PUT',body:JSON.stringify(body)});
+}
+$('admFile').onchange=async()=>{
+  const f=$('admFile').files[0];
+  if(f)$('lrcText').value=await f.text();
+};
+$('upload').onclick=async()=>{
+  const title=$('admTitle').value.trim();
+  const lrc=$('lrcText').value.trim();
+  if(!$('owner').value.trim()||!$('repo').value.trim()
+      ||!$('token').value.trim()){
+    setStatus('Isi sambungan GitHub dulu.','err');return;
+  }
+  if(!title||!lrc){
+    setStatus('Judul dan isi LRC wajib diisi.','err');return;
+  }
+  $('upload').disabled=true;
+  try{
+    const file='lrc/'+slug(title)+'.lrc';
+    setStatus('Mengunggah '+file+' ...');
+    await putFile(file,lrc+'\n','Tambah lirik custom: '+title);
+
+    setStatus('Memperbarui katalog.json ...');
+    const existing=await getFile('katalog.json');
+    let catalog={nama:'Katalog Karaoke Custom',versi:1,lagu:[]};
+    if(existing&&existing.content){
+      catalog=JSON.parse(fromBase64(existing.content));
+      if(!Array.isArray(catalog.lagu))catalog.lagu=[];
+    }
+    const entry={
+      judul:title,
+      artis:$('artist').value.trim(),
+      durasi:Number($('duration').value)||0,
+      lrc:file,
+      keterangan:$('admNote').value.trim()||'Custom kita'
+    };
+    const at=catalog.lagu.findIndex(s=>
+      String(s.judul||'').toLowerCase()===title.toLowerCase());
+    if(at>=0)catalog.lagu[at]=entry;else catalog.lagu.push(entry);
+    await putFile('katalog.json',JSON.stringify(catalog,null,2)+'\n',
+      'Perbarui katalog: '+title);
+
+    setStatus('Berhasil. "'+title+'" sudah masuk katalog dan aplikasi '
+      +'bisa memuatnya online sebagai ★ Custom Kita.','ok');
+  }catch(e){
+    setStatus('Gagal: '+e.message+'\nPeriksa nama pengguna, repository, '
+      +'dan tokennya (izin Contents: Read and write).','err');
+  }finally{
+    $('upload').disabled=false;
+  }
+};
+
+// Login Admin dengan Firebase Authentication (email + kata sandi)
+const FIREBASE_CONFIG={
+  apiKey:"AIzaSyCtbHBG37vWmKGN3JbJOIHXCCVVxDLJI3w",
+  authDomain:"tiktokadly-d732e.firebaseapp.com",
+  projectId:"tiktokadly-d732e",
+  storageBucket:"tiktokadly-d732e.firebasestorage.app",
+  messagingSenderId:"917087669135",
+  appId:"1:917087669135:web:d9696a8c2e3b97fa4e99fa"
+};
+['loginEmail'].forEach(id=>{
+  $(id).value=localStorage.getItem('katalog_'+id)||'';
+});
+function showAdminLoggedIn(email){
+  $('loginCard').style.display='none';
+  $('adminContent').style.display='block';
+  $('loginAs').textContent='Masuk sebagai '+email+'  ';
+}
+function showAdminLoggedOut(){
+  $('loginCard').style.display='block';
+  $('adminContent').style.display='none';
+}
+if(sessionStorage.getItem('katalog_fb_token')
+    && Number(sessionStorage.getItem('katalog_fb_exp')||0)>Date.now()){
+  showAdminLoggedIn(sessionStorage.getItem('katalog_fb_email')||'admin');
+}
+$('loginBtn').onclick=async()=>{
+  const email=$('loginEmail').value.trim();
+  const password=$('loginPassword').value;
+  const apiKey=FIREBASE_CONFIG.apiKey;
+  if(!email||!password){
+    $('loginStatus').textContent='Email dan kata sandi wajib diisi.';
+    $('loginStatus').className='err';return;
+  }
+  localStorage.setItem('katalog_loginEmail',email);
+  $('loginBtn').disabled=true;
+  $('loginStatus').textContent='Masuk...';
+  $('loginStatus').className='';
+  try{
+    const res=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key='
+      +encodeURIComponent(apiKey),{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({email,password,returnSecureToken:true})
+    });
+    const data=await res.json();
+    if(!res.ok)throw new Error((data.error&&data.error.message)||'Login gagal');
+    sessionStorage.setItem('katalog_fb_token',data.idToken);
+    sessionStorage.setItem('katalog_fb_email',data.email||email);
+    sessionStorage.setItem('katalog_fb_exp',
+      String(Date.now()+(Number(data.expiresIn)||3600)*1000));
+    $('loginPassword').value='';
+    showAdminLoggedIn(data.email||email);
+  }catch(e){
+    $('loginStatus').textContent='Login gagal: '+e.message
+      +'. Periksa email, kata sandi, dan Firebase-nya (Authentication '
+      +'Email/Password harus diaktifkan, akun admin dibuat di Firebase Console).';
+    $('loginStatus').className='err';
+  }finally{$('loginBtn').disabled=false}
+};
+$('logoutBtn').onclick=()=>{
+  sessionStorage.removeItem('katalog_fb_token');
+  sessionStorage.removeItem('katalog_fb_email');
+  sessionStorage.removeItem('katalog_fb_exp');
+  showAdminLoggedOut();
+};
+</script>
+</body>
+</html>
